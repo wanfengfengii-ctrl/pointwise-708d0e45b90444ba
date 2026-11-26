@@ -1,0 +1,8 @@
+{
+  "script_id": "water",
+  "paragraphs": [
+    {"paragraph_id": "p20", "text": "水汽升起后\n遇冷", "source": "水循环资料卡 02"},
+    {"paragraph_id": "p10", "text": "云滴汇成\n雨", "source": "水循环资料卡 01"},
+    {"paragraph_id": "p00", "text": "", "source": "水循环资料卡 留白"}
+  ]
+}
