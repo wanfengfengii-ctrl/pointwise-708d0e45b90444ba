@@ -13,8 +13,11 @@ from urllib.parse import parse_qs, urlsplit
 from desk.collect import StationReadError
 from desk.handover import create_handover_schema
 from desk.reconcile import ReconciliationError
+from desk.requests import create_desk_request_schema
 from desk.sessions import create_session_schema
-from desk.views import render_desk, render_handover, render_session, submit_handover, submit_open_session
+from desk.views import (render_desk, render_display_request as render_desk_display_request,
+                        render_handover, render_session, submit_display_request as
+                        submit_desk_display_request, submit_handover, submit_open_session)
 from proof.approval import ProofStateError, create_proof_schema
 from proof.views import render_proof, submit_approval, submit_proof
 from release.archive import create_release_schema
@@ -25,8 +28,10 @@ from source.views import render_revision, render_script_editor, submit_draft, su
 from station.device import DeviceSimulator
 from station.history import create_history_schema
 from station.intake import create_receipt_schema
-from station.views import (confirmed_displays_response, current_frame_response, render_station,
-                           submit_display, submit_upload)
+from station.requests import create_request_schema
+from station.views import (confirmed_displays_response, current_frame_response,
+                           render_display_request, render_station, submit_display,
+                           submit_display_request, submit_upload)
 from web import Page, Problem, RawResponse, Request, html_document, link, text
 
 
@@ -34,8 +39,8 @@ ROOT = Path(__file__).resolve().parent
 ROLE_TITLES = {'content': '内容工作台', 'station': '现场展台', 'desk': '馆务台'}
 SCHEMAS = {
     'content': (create_draft_schema, create_revision_schema, create_proof_schema, create_release_schema),
-    'station': (create_receipt_schema, create_history_schema),
-    'desk': (create_session_schema, create_handover_schema),
+    'station': (create_receipt_schema, create_history_schema, create_request_schema),
+    'desk': (create_session_schema, create_handover_schema, create_desk_request_schema),
 }
 ROUTES = {
     'content': {
@@ -58,6 +63,8 @@ ROUTES = {
         ('POST', '/station/display'): submit_display,
         ('GET', '/api/current'): current_frame_response,
         ('GET', '/api/confirmed'): confirmed_displays_response,
+        ('POST', '/api/display-request'): submit_display_request,
+        ('GET', '/api/display-request'): render_display_request,
     },
     'desk': {
         ('GET', '/'): render_desk,
@@ -65,6 +72,8 @@ ROUTES = {
         ('GET', '/desk/session'): render_session,
         ('POST', '/desk/sign'): submit_handover,
         ('GET', '/desk/handover'): render_handover,
+        ('POST', '/desk/display-request'): submit_desk_display_request,
+        ('GET', '/desk/display-request'): render_desk_display_request,
     },
 }
 
@@ -182,7 +191,7 @@ def make_server(role, data, port=0, *, station_id='screen-1',
             except ValueError as error:
                 result = _error(400, str(error))
             if isinstance(result, RawResponse):
-                self._send(200, result.content_type, result.body, result.filename)
+                self._send(result.status, result.content_type, result.body, result.filename)
             elif 'application/json' in self.headers.get('Accept', '').split(',')[0].split(';')[0].strip().lower():
                 payload = json.dumps(result.data, ensure_ascii=False).encode('utf-8')
                 self._send(result.status, 'application/json; charset=utf-8', payload)

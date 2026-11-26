@@ -6,6 +6,7 @@ from station.device import DeviceNoReply, DeviceRefused
 from station.display import display_caption, read_current_frame
 from station.history import read_confirmed_snapshot
 from station.intake import ReceiptConflictError, list_receipts, receive_package
+from station.requests import place_display_request, read_display_request
 from web import Page, RawResponse, caption_lines, hidden, one, positive_int, post_form, text
 
 
@@ -94,6 +95,27 @@ def current_frame_response(ctx, request):
     station_id = _station_id(ctx, request)
     data = {'station_id': station_id, **asdict(read_current_frame(ctx.device))}
     return RawResponse(json.dumps(data, ensure_ascii=False).encode('utf-8'), 'application/json')
+
+
+def _display_request_response(record):
+    status = 202 if record.state == 'pending' else 200
+    payload = json.dumps(asdict(record), ensure_ascii=False).encode('utf-8')
+    return RawResponse(payload, 'application/json', status=status)
+
+
+def submit_display_request(ctx, request):
+    station_id = one(request.form, 'station_id')
+    if station_id != ctx.station_id:
+        raise KeyError(f'未知展台 {station_id}')
+    record = place_display_request(ctx.db, ctx.device, station_id, one(request.form, 'request_id'),
+                                   positive_int(request.form, 'receipt_id'), one(request.form, 'caption_id'))
+    return _display_request_response(record)
+
+
+def render_display_request(ctx, request):
+    station_id = _station_id(ctx, request)
+    record = read_display_request(ctx.db, ctx.device, station_id, one(request.query, 'request_id'))
+    return _display_request_response(record)
 
 
 def confirmed_displays_response(ctx, request):

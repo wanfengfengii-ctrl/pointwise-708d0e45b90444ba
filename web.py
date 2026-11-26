@@ -23,6 +23,7 @@ class RawResponse:
     body: bytes
     content_type: str
     filename: str | None = None
+    status: int = 200
 
 
 class Problem(Exception):
